@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # The PostgreSQL Database service
+  db:
+    image: postgres:14-alpine
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d ${POSTGRES_DB} -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # The Redis Message Broker service
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # The Web Application (Django/DRF)
+  web:
+    build: .
+    # FIX: Uses gunicorn for a long-running process (fixing code 0 exit)
+    command: gunicorn credit_system.wsgi:application --bind 0.0.0.0:8000
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The Celery Worker (Background tasks)
+  worker:
+    build: .
+    # Starts the Celery worker and uses the non-root user set in the Dockerfile
+    command: celery -A credit_system worker -l info
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - db
+
+volumes:
+  postgres_data:

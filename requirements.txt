@@ -1,0 +1,9 @@
+Django>=4.0
+djangorestframework
+psycopg2-binary
+gunicorn
+celery
+redis
+pandas
+openpyxl # Required by pandas to read .xlsx files
+python-decouple
